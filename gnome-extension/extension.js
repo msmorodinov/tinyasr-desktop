@@ -14,7 +14,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 const NAME = 'io.github.rmay1er.TinyASRDesktop';
 const PATH = '/io/github/rmay1er/TinyASRDesktop';
 const WM_CLASS = 'tinyasr-desktop';
-const TITLE = 'TinyASR Desktop';
+const TITLE = 'TinyASR Max';
 
 const GAP = 6;
 const RADIUS = 16; // of the app's panel
@@ -130,7 +130,7 @@ export default class TinyASRExtension extends Extension {
                     if (method === 'Attach')
                         this._indicator?.setState(reply.deepUnpack()[0]);
                 } catch (e) {
-                    console.warn(`TinyASR Desktop: ${method}: ${e.message}`);
+                    console.warn(`TinyASR Max: ${method}: ${e.message}`);
                 }
             });
     }

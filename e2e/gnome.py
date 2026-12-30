@@ -36,7 +36,7 @@ def outside():
     os.mkdir(run, 0o700)
     # The portals only grant permissions to an installed app.
     with open(os.path.join(apps, "tinyasr-desktop.desktop"), "w") as f:
-        f.write(f"[Desktop Entry]\nType=Application\nName=TinyASR Desktop\nExec={APP}\nStartupWMClass=tinyasr-desktop\n")
+        f.write(f"[Desktop Entry]\nType=Application\nName=TinyASR Max\nExec={APP}\nStartupWMClass=tinyasr-desktop\n")
     env = {k: os.environ[k] for k in ("PATH", "USER", "LOGNAME") if k in os.environ}
     env.update(HOME=home, XDG_RUNTIME_DIR=run, XDG_CURRENT_DESKTOP="GNOME", XDG_SESSION_TYPE="wayland",
                WAYLAND_DISPLAY="tasr-e2e", LANG="C.UTF-8", LIBGL_ALWAYS_SOFTWARE="1", GSK_RENDERER="cairo",
@@ -209,7 +209,7 @@ def inside():
     spawn("app", APP)
     def panel_shown():
         return shell("global.get_window_actors().filter(a => a.visible && a.meta_window.get_title() === "
-                     "'TinyASR Desktop').length") != "0"
+                     "'TinyASR Max').length") != "0"
 
     def mouse(x, y):
         """Clicks at a point of the screen."""
@@ -224,7 +224,7 @@ def inside():
     def top_bar():
         button = "Main.panel.statusArea['tinyasr-desktop@rmay1er.github.io']"
         frame = ("(w => { const r = w.meta_window.get_frame_rect(); return [r.x, r.y, r.width, r.height]; })"
-                 "(global.get_window_actors().find(a => a.meta_window.get_title() === 'TinyASR Desktop'))")
+                 "(global.get_window_actors().find(a => a.meta_window.get_title() === 'TinyASR Max'))")
         wait("the button in the top bar", lambda: shell(f"!!{button}") == "true", 10)
         import json
         x, y = json.loads(shell(f"(() => {{ const [x, y] = {button}.get_transformed_position(); "

@@ -186,7 +186,7 @@ func overlayPosition(width int) (x, y int) {
 func (a *app) newPanelWindow() *mygo.Window {
 	area := mygo.Screen.PrimaryDisplay().WorkArea
 	win := mygo.NewWindow(mygo.WindowOptions{
-		Title:       "TinyASR Desktop",
+		Title:       "TinyASR Max",
 		Width:       panelW,
 		Height:      panelH,
 		Position:    &mygo.Point{X: area.X + area.Width - panelW - panelGap, Y: area.Y + panelGap},

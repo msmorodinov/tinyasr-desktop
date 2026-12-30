@@ -45,7 +45,7 @@ func cliName() string {
 }
 
 func rootHelp() string {
-	return fmt.Sprintf(`TinyASR Desktop: offline speech-to-text on this %[2]s.
+	return fmt.Sprintf(`TinyASR Max: offline speech-to-text on this %[2]s.
 
 Usage:
   %[1]s <command>
@@ -145,7 +145,7 @@ func transcribeCommand(args []string, stdin io.Reader, stdout io.Writer) error {
 		return usageError{fmt.Sprintf("unknown language %q, use one of: %s.\n  %s transcribe recording.m4a --lang en", *lang, strings.Join(langCodes, ", "), cliName())}
 	}
 	if !models.Installed(dir, *lang) {
-		return usageError{fmt.Sprintf("language %q is not installed. Open Language in TinyASR Desktop", *lang)}
+		return usageError{fmt.Sprintf("language %q is not installed. Open Language in TinyASR Max", *lang)}
 	}
 	engine, err := engineDir()
 	if err != nil {

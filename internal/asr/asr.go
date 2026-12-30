@@ -40,7 +40,7 @@ func Start(dir, lang string, live func(draft string)) (*Session, error) {
 		return nil, err
 	}
 	if !models.Installed(userDir, lang) {
-		return nil, fmt.Errorf("language %q is not installed. Open Language in TinyASR Desktop", lang)
+		return nil, fmt.Errorf("language %q is not installed. Open Language in TinyASR Max", lang)
 	}
 	s := &Session{
 		chunks: make(chan []byte, 8192),

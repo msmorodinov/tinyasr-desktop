@@ -8,7 +8,7 @@ export GOTOOLCHAIN=local
 name=$(plutil -extract name raw mygo.json)
 version=$(plutil -extract version raw mygo.json)
 id=$(plutil -extract identifier raw mygo.json)
-[[ "$id" == com.msmorodinov.tinyasr && "$name" == "TinyASR Desktop" ]]
+[[ "$id" == com.msmorodinov.tinyasr && "$name" == "TinyASR Max" ]]
 out=build/darwin-arm64
 mkdir -p "$out"
 stage=$(mktemp -d "$out/stage.XXXXXX")
@@ -63,7 +63,7 @@ codesign --force --sign - --timestamp=none --entitlements entitlements.plist "$a
 codesign --verify --strict --verbose=2 "$res/tasr-bin"
 codesign --verify --deep --strict --verbose=2 "$app"
 "$mac/$name" transcribe testdata/jfk.wav --lang en | grep -iq 'ask not what your country can do for you'
-zip=TinyASR-Desktop-macOS-arm64.zip
+zip=TinyASR-Max-macOS-arm64.zip
 ditto -c -k --keepParent --norsrc "$app" "$stage/$zip"
 ditto -x -k "$stage/$zip" "$stage/check"
 codesign --verify --deep --strict "$stage/check/$name.app"

@@ -228,7 +228,7 @@ func (p *panel) header() {
 			p.badgeWave()
 		})
 		ui.Column().Style(grow, s.Gap(1)).Children(func() {
-			ui.Text("TinyASR Desktop").Style(heading)
+			ui.Text("TinyASR Max").Style(heading)
 			ui.Row().Style(s.Align(s.Center), s.Gap(5)).Children(func() {
 				ui.Box().Style(s.Dynamic(func() s.Attr {
 					color := s.Palette.Success
@@ -329,7 +329,7 @@ func (a *app) settingsView() {
 		})
 	})
 	ui.Row().Style(s.Align(s.Center)).Children(func() {
-		ui.Text("TinyASR Desktop v" + mygo.App.Version() + " · local").Style(version)
+		ui.Text("TinyASR Max v" + mygo.App.Version() + " · local").Style(version)
 		ui.Box().Style(grow)
 		click := func() { go mygo.Shell.OpenExternal(repoURL) }
 		ui.ButtonBase().Label(i18n.T("Репозиторий на GitHub", "GitHub repository")).Tooltip(i18n.T("Открыть на GitHub", "Open on GitHub")).Style(repoLink).OnClick(click).Children(func() {

@@ -125,7 +125,7 @@ func (a *app) buildTray() error {
 		return err
 	}
 	a.tray = tray
-	tray.SetAccessibilityLabel("TinyASR Desktop")
+	tray.SetAccessibilityLabel("TinyASR Max")
 	a.setupTray()
 	return nil
 }

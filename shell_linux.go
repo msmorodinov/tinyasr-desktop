@@ -106,7 +106,7 @@ func (a *app) shellState(state trayState) {
 	}
 }
 
-const extensionHelp = `Add the TinyASR Desktop button to the GNOME top bar: one click opens the panel,
+const extensionHelp = `Add the TinyASR Max button to the GNOME top bar: one click opens the panel,
 on blurred glass.
 
 Usage:
