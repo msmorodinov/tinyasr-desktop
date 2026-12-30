@@ -3,12 +3,10 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
-	"tinyasr-desktop/internal/asr"
 	"tinyasr-desktop/internal/config"
 	"tinyasr-desktop/internal/models"
 )
@@ -21,7 +19,7 @@ func TestLanguageView(t *testing.T) {
 	view := ui.NewTester(a.languageView, panelW, 520)
 	defer view.Close()
 	view.Frame()
-	if !view.HasText("Install 32 MB") || view.HasText("French") {
+	if view.HasText("Install 32 MB") || found(view, "Use German") || view.HasText("French") {
 		t.Fatal(view.Texts())
 	}
 	path := models.Path("", a.dir, "de")
@@ -58,39 +56,8 @@ func TestLanguageView(t *testing.T) {
 		t.Fatal(err, view.Texts())
 	}
 	view.Frame()
-	if models.Installed(a.dir, "de") || !view.HasText("Install 32 MB") {
+	if models.Installed(a.dir, "de") || view.HasText("Install 32 MB") || found(view, "Use German") {
 		t.Fatal(view.Texts())
-	}
-}
-
-// Exercise the actual compressed pack and offline engine without touching user data.
-func TestOfficialPack(t *testing.T) {
-	if os.Getenv("TINYASR_TEST_DOWNLOAD") != "1" {
-		t.Skip("opt in to a real Arabic model download")
-	}
-	engine := filepath.Join("resources", runtime.GOOS+"-"+runtime.GOARCH)
-	if _, err := os.Stat(filepath.Join(engine, "tasr-bin")); err != nil {
-		t.Fatal("build the engine first with ./engine/build.sh")
-	}
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", home)
-	dir, err := config.Dir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := models.Install(t.Context(), dir, "ar", func(int) {}); err != nil {
-		t.Fatal(err)
-	}
-	for _, code := range []string{"ar", "ar-EG", "ar-YE"} {
-		session, err := asr.Start(engine, code, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		session.Push(make([]float32, 16000))
-		if _, err = session.Finish(); err != nil {
-			t.Fatal(code, err)
-		}
 	}
 }
 

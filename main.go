@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -79,6 +80,8 @@ func main() {
 	}
 
 	mygo.App.OnReady(func() {
+		// Do not keep a second on-disk crash stream while recording.
+		_ = debug.SetCrashOutput(nil, debug.CrashOptions{})
 		mygo.App.Dock.Hide()
 		if langs := mygo.App.PreferredLanguages(); len(langs) > 0 {
 			i18n.Russian = strings.HasPrefix(langs[0], "ru")
@@ -88,12 +91,6 @@ func main() {
 			log.Fatal(err)
 		}
 		a.over = newOverlay()
-		linkCommand()
-		// Окон у приложения нет: без этого обновлённую версию сочтут неудачной.
-		mygo.Updater.ConfirmStart()
-		go autoUpdate(func(v string) {
-			mygo.RunOnMain(func() { a.panel.update.Set(v) })
-		})
 		go a.listen(firstRun)
 		// Клик по приложению, которое уже запущено: без этого ничего не видно.
 		mygo.App.OnActivate(func(bool) { a.showPanel() })

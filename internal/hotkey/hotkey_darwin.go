@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"github.com/ebitengine/purego"
 
@@ -69,6 +70,7 @@ func load() {
 // Listener через CGEventTap сообщает о нажатиях выбранного сочетания в канал Events.
 type Listener struct {
 	Events chan Event
+	Epoch  atomic.Uint64
 
 	mu      sync.Mutex
 	codes   []uint16
@@ -124,6 +126,13 @@ func (l *Listener) Start() error {
 
 func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 	if typ == typeTimeout || typ == typeUserInput {
+		l.Epoch.Add(1)
+		l.mu.Lock()
+		if l.held {
+			l.held = false
+			l.send(Event{Kind: Cancel})
+		}
+		l.mu.Unlock()
 		tapEnable(l.tap, true)
 		return event
 	}
@@ -132,6 +141,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 		return event
 	}
 	if typ == typeLeftMouse || typ == typeRightMouse {
+		l.Epoch.Add(1)
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		if l.held {
@@ -164,6 +174,9 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 		l.pressed[code] = down
 	}
 
+	if down {
+		l.Epoch.Add(1)
+	}
 	_, known := keys[code]
 	switch {
 	case l.capture:
@@ -172,7 +185,7 @@ func (l *Listener) handle(_ uintptr, typ uint32, event, _ uintptr) uintptr {
 		all := !slices.ContainsFunc(l.codes, func(c uint16) bool { return !l.pressed[c] })
 		if down && all && !l.held {
 			l.held = true
-			l.send(Event{Kind: Down})
+			l.send(Event{Kind: Down, Epoch: l.Epoch.Load()})
 		} else if !down && l.held {
 			l.held = false
 			l.send(Event{Kind: Up})

@@ -56,6 +56,10 @@ func (a *app) allow() {
 			log.Print(err)
 		}
 	}
+	for !permissionflow.Allowed(permissionflow.Microphone) {
+		a.status(stateWarning, i18n.T("Разрешите микрофон в настройках", "Allow microphone in Settings"))
+		time.Sleep(2 * time.Second)
+	}
 	for !permissionflow.Allowed(permissionflow.Accessibility) {
 		a.status(stateWarning, i18n.T("Выдай доступ Accessibility в настройках", "Allow Accessibility access in Settings"))
 		time.Sleep(2 * time.Second)
@@ -64,8 +68,13 @@ func (a *app) allow() {
 
 func (a *app) setupTray() { a.tray.OnClick(a.togglePanel) }
 
-// insert вставляет распознанный текст в активное поле.
-func (a *app) insert(text string, _ time.Time) error { return paste.Text(text) }
+type destination = *paste.Target
+
+func (a *app) captureDestination(epoch uint64) destination {
+	return paste.Capture(func() bool { return a.keys.Epoch.Load() == epoch })
+}
+
+func (a *app) insert(text string, _ time.Time, target destination) error { return target.Text(text) }
 
 func playCommand(path string) (*exec.Cmd, error) { return exec.Command("afplay", path), nil }
 
@@ -197,7 +206,7 @@ func (liveTyper) pause()              {}
 func (liveTyper) stop()               {}
 
 // newWordTyper держит в поле текущий черновик: стирает разошедшийся хвост и допечатывает.
-func (a *app) newWordTyper(stop *atomic.Bool) wordTyper {
+func (a *app) newWordTyper(stop *atomic.Bool, target destination) wordTyper {
 	var typed []rune
 	return liveTyper(func(draft string) {
 		next := []rune(draft)
@@ -209,11 +218,13 @@ func (a *app) newWordTyper(stop *atomic.Bool) wordTyper {
 		for same < len(typed) && same < len(next) && typed[same] == next[same] {
 			same++
 		}
-		if err := paste.Erase(len(typed) - same); err != nil {
+		if err := target.Erase(len(typed) - same); err != nil {
+			stop.Store(true)
 			a.fail(err)
 			return
 		}
-		if err := paste.Type(string(next[same:])); err != nil {
+		if err := target.Type(string(next[same:])); err != nil {
+			stop.Store(true)
 			a.fail(err)
 			return
 		}

@@ -65,11 +65,17 @@ int main(int argc, char **argv) {
     tinyasr_models *m = tinyasr_load_file(argv[1], argv[2], err, sizeof err);
     if (!m) { fprintf(stderr, "%s\n", err); return 1; }
     tinyasr_set_threads(m, fast_cores());
-    tinyasr_file *f = tinyasr_file_new(m, argv[3], 0, err, sizeof err);
+    // Wider full-context search for the final text. Only fixed hints, never window contents.
+    const unsigned beam = 8;
+    const char *terms = strcmp(argv[3], "ru") == 0
+        ? "Ghostty Claude Code Codex GitHub Git macOS Docker Python TypeScript JavaScript API JSON SQL" : NULL;
+    tinyasr_file *f = tinyasr_file_new(m, argv[3], beam, err, sizeof err);
     if (!f) { fprintf(stderr, "%s\n", err); return 1; }
+    if (terms) tinyasr_file_set_context(f, terms, NULL, NULL, 0);
     tinyasr_session *live = NULL;
     if (argc == 5) {
-        live = tinyasr_session_new(m, argv[3], NULL, 0, 0, err, sizeof err);
+        live = tinyasr_session_new(m, argv[3], NULL, beam, 0, err, sizeof err);
+        if (live && terms) tinyasr_session_set_context(live, terms, NULL, NULL, 0);
         if (!live) { fprintf(stderr, "%s\n", err); return 1; }
     }
     // read, а не fread: кусок нужен сразу, как пришёл, а не когда наберётся буфер.

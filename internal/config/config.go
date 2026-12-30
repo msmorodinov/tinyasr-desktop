@@ -1,4 +1,4 @@
-// Package config хранит настройки: на macOS в ~/Library/Application Support/tinyasr-desktop,
+// Package config хранит настройки: на macOS в ~/Library/Application Support/com.msmorodinov.tinyasr,
 // в Linux в ~/.config/tinyasr-desktop.
 package config
 
@@ -36,11 +36,11 @@ func Dir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "tinyasr-desktop"), nil
+	return filepath.Join(base, configFolder), nil
 }
 
 func Load(dir string) (Config, error) {
-	c := Config{Lang: DefaultLang(), Mode: ModeNormal}
+	c := Config{Lang: DefaultLang(), Mode: defaultMode}
 	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
 	if err != nil {
 		c.Keys = []uint16{DefaultKey}

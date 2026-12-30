@@ -30,6 +30,7 @@ type wordTyper interface {
 }
 
 type take struct {
+	target  destination
 	session *asr.Session
 	rec     *recorder.Recording
 	started time.Time
@@ -65,7 +66,7 @@ func (a *app) run() {
 		case e := <-a.keys.Events:
 			switch {
 			case e.Kind == hotkey.Down && cur == nil:
-				if cur = a.begin(); cur != nil {
+				if cur = a.begin(e.Epoch); cur != nil {
 					feedback = time.After(feedbackDelay)
 				}
 			case e.Kind == hotkey.Down && cur.free:
@@ -92,7 +93,8 @@ func (a *app) run() {
 	}
 }
 
-func (a *app) begin() *take {
+func (a *app) begin(epoch uint64) *take {
+	target := a.captureDestination(epoch)
 	mode := a.cfg.Mode
 	var live func(string)
 	var typer wordTyper
@@ -101,17 +103,19 @@ func (a *app) begin() *take {
 	case config.ModePreview:
 		live = a.over.text
 	case config.ModeWords:
-		typer = a.newWordTyper(clicked)
+		typer = a.newWordTyper(clicked, target)
 		live = typer.draft
 	}
 	s, err := asr.Start(a.engine, a.cfg.Lang, live)
 	if err != nil {
+		target.Close()
 		a.fail(err)
 		return nil
 	}
 	rec, err := recorder.Start(s.Push)
 	if err != nil {
 		s.Abort()
+		target.Close()
 		if typer != nil {
 			typer.stop()
 		}
@@ -119,12 +123,13 @@ func (a *app) begin() *take {
 		return nil
 	}
 	a.status(stateRecording, "")
-	return &take{session: s, rec: rec, started: time.Now(), mode: mode, clicked: clicked, typer: typer}
+	return &take{target: target, session: s, rec: rec, started: time.Now(), mode: mode, clicked: clicked, typer: typer}
 }
 
 func (a *app) abort(t *take) {
 	_ = t.rec.Stop()
 	t.session.Abort()
+	t.target.Close()
 	if t.typer != nil {
 		t.typer.stop()
 	}
@@ -137,6 +142,7 @@ func (a *app) finish(t *take) {
 		a.abort(t)
 		return
 	}
+	defer t.target.Close()
 	released := time.Now()
 	a.status(stateIdle, "")
 	if err := t.rec.Stop(); err != nil {
@@ -164,7 +170,7 @@ func (a *app) finish(t *take) {
 	}
 	// В режиме «по словам» текст уже в поле.
 	if t.mode != config.ModeWords && text != "" {
-		if err := a.insert(text, released); err != nil {
+		if err := a.insert(text, released, t.target); err != nil {
 			a.fail(err)
 			return
 		}

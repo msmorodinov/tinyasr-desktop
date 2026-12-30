@@ -13,3 +13,6 @@ func DefaultLang() string {
 	}
 	return "en"
 }
+
+const configFolder = "tinyasr-desktop"
+const defaultMode = ModeNormal

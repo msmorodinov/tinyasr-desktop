@@ -13,6 +13,7 @@ const (
 
 type Event struct {
 	Kind  Kind
+	Epoch uint64 // macOS: user input generation at key-down
 	Codes []uint16
 	Tap   bool // Up: сочетание не держали, а коротко нажали (только Linux)
 }

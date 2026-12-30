@@ -20,19 +20,18 @@ const (
 	panelW    = 320
 	panelH    = 250 // начальная, дальше окно подгоняется под содержимое
 	lastRunes = 30  // сколько букв последней диктовки показывать
-	repoURL   = "https://github.com/rmay1er/tinyasr-desktop"
+	repoURL   = "https://github.com/msmorodinov/tinyasr-desktop/tree/local-macos"
 )
 
 var (
 	langCodes = languageCodes()
 	langNames = models.Languages
 
-	trayIcon    = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7.5v3M5.5 5v8M9 2.5v13M12.5 5.5v7M16 7.5v3"/></svg>`))
-	powerIcon   = lineIcon(`<path d="M9 2.5v6M5.3 4.8a6 6 0 1 0 7.4 0"/>`)
-	downIcon    = lineIcon(`<path d="M5 7l4 4 4-4"/>`)
-	nextIcon    = lineIcon(`<path d="M7 5l4 4-4 4"/>`)
-	refreshIcon = lineIcon(`<path d="M14.5 9a5.5 5.5 0 1 1-1.7-4M13 2v3.2H9.8"/>`)
-	copyIcon    = lineIcon(`<rect x="6.5" y="6.5" width="8.5" height="8.5" rx="2"/><path d="M11.5 4.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v6A1.5 1.5 0 0 0 4 11.5h.5"/>`)
+	trayIcon  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 7.5v3M5.5 5v8M9 2.5v13M12.5 5.5v7M16 7.5v3"/></svg>`))
+	powerIcon = lineIcon(`<path d="M9 2.5v6M5.3 4.8a6 6 0 1 0 7.4 0"/>`)
+	downIcon  = lineIcon(`<path d="M5 7l4 4 4-4"/>`)
+	nextIcon  = lineIcon(`<path d="M7 5l4 4-4 4"/>`)
+	copyIcon  = lineIcon(`<rect x="6.5" y="6.5" width="8.5" height="8.5" rx="2"/><path d="M11.5 4.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v6A1.5 1.5 0 0 0 4 11.5h.5"/>`)
 )
 
 // githubIcon — mark-github из Octicons (MIT).
@@ -85,9 +84,6 @@ type panel struct {
 	paste          *ui.Signal[string] // Linux: чем вставлять
 	glass          *ui.Signal[bool]   // Linux: фон за окном размыт
 
-	update   *ui.Signal[string] // версия, которая скачана и ждёт перезапуска
-	note     *ui.Signal[string] // ответ на проверку обновлений вместо версии
-	checking bool
 	captured time.Time // когда закончилось назначение клавиши
 	opened   int       // сколько раз открывали панель
 	menuOpen bool      // открыто меню выбора: фокус у него, а не у панели
@@ -111,8 +107,6 @@ func newPanel(cfg config.Config) *panel {
 		trigger:   ui.NewSignal(""),
 		paste:     ui.NewSignal(cfg.Paste),
 		glass:     ui.NewSignal(false),
-		update:    ui.NewSignal(""),
-		note:      ui.NewSignal(""),
 	}
 }
 
@@ -165,7 +159,7 @@ var (
 		s.Hover(s.Background(s.RGBA(127, 127, 127, 0.2))))
 	keyRow = s.Of(s.Direction(s.Horizontal), s.Gap(4), s.Padding(2), s.Radius(8),
 		s.Hover(s.Background(s.RGBA(127, 127, 127, 0.2))))
-	updateLink = s.Of(s.Padding(3), s.Radius(6), s.FontSize(11), s.TextColor(s.Palette.Accent),
+	actionLink = s.Of(s.Padding(3), s.Radius(6), s.FontSize(11), s.TextColor(s.Palette.Accent),
 		s.Hover(s.Background(s.RGBA(10, 132, 255, 0.18))))
 	keycap = s.Of(s.Direction(s.Horizontal), s.Height(24), s.Align(s.Center), s.Justify(s.Center), s.Gap(4),
 		s.Padding(5), s.Radius(6), s.Background(s.RGBA(127, 127, 127, 0.18)),
@@ -335,29 +329,7 @@ func (a *app) settingsView() {
 		})
 	})
 	ui.Row().Style(s.Align(s.Center)).Children(func() {
-		ui.Show(func() bool { return p.update.Get() == "" }, func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(4)).Children(func() {
-				ui.Text(func() string {
-					if n := p.note.Get(); n != "" {
-						return n
-					}
-					return "tinyasr-desktop v" + mygo.App.Version()
-				}).Style(version)
-				check := i18n.T("Проверить обновления", "Check for updates")
-				ui.ButtonBase().Label(check).Tooltip(check).Style(repoLink, s.Width(18), s.Height(18)).OnClick(p.checkNow).Children(func() {
-					ui.Icon(refreshIcon).Style(s.Width(10), s.Height(10))
-				})
-			})
-		})
-		ui.Show(func() bool { return p.update.Get() != "" }, func() {
-			restart := func() { mygo.App.Relaunch() }
-			ui.ButtonBase().Style(updateLink).OnClick(restart).Children(func() {
-				ui.Text(func() string {
-					return i18n.T("↻ Обновить до v", "↻ Update to v") + p.update.Get() +
-						i18n.T(" и перезапустить", " and restart")
-				})
-			})
-		})
+		ui.Text("TinyASR Desktop v" + mygo.App.Version() + " · local").Style(version)
 		ui.Box().Style(grow)
 		click := func() { go mygo.Shell.OpenExternal(repoURL) }
 		ui.ButtonBase().Label(i18n.T("Репозиторий на GitHub", "GitHub repository")).Tooltip(i18n.T("Открыть на GitHub", "Open on GitHub")).Style(repoLink).OnClick(click).Children(func() {

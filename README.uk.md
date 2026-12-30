@@ -1,3 +1,5 @@
+> **local-macos** · [Инструкция для этого форка](README.md) · [Приватность](PRIVACY.md). Ниже сохранён исходный документ upstream. Команды установки и информация об обновлениях относятся к оригиналу.
+
 <div align="center">
 
 <img src="icon.png" width="128" alt="Іконка TinyASR Desktop">

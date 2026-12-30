@@ -224,7 +224,7 @@ func decode(path string, stdin io.Reader) ([]float32, error) {
 }
 
 func ffmpegConvert(ffmpeg, path, out string) error {
-	msg, err := exec.Command(ffmpeg, "-v", "error", "-nostdin", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_f32le", "-y", out).CombinedOutput()
+	msg, err := exec.Command(ffmpeg, "-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_f32le", "-y", out).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("cannot decode the audio: %s", strings.TrimSpace(string(msg)))
 	}

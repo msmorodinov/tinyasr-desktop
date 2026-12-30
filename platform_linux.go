@@ -125,7 +125,11 @@ func (a *app) setupTray() {
 }
 
 // insert вставляет распознанный текст в активное поле.
-func (a *app) insert(text string, released time.Time) error {
+type destination struct{}
+
+func (destination) Close()                           {}
+func (a *app) captureDestination(uint64) destination { return destination{} }
+func (a *app) insert(text string, released time.Time, _ destination) error {
 	time.Sleep(time.Until(released.Add(releaseDelay)))
 	return paste.Text(text, a.cfg.Paste)
 }
@@ -330,7 +334,7 @@ type pasteTyper struct {
 	paused         atomic.Bool
 }
 
-func (a *app) newWordTyper(*atomic.Bool) wordTyper {
+func (a *app) newWordTyper(*atomic.Bool, destination) wordTyper {
 	t := &pasteTyper{
 		keys: a.cfg.Paste, fail: a.fail, ready: make(chan struct{}),
 		next: make(chan string, 1), quit: make(chan struct{}), done: make(chan error, 1),

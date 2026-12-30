@@ -1,72 +1,68 @@
-// Package paste вставляет текст в активное поле: через ⌘V или набором.
+// Package paste sends only to the process and focus captured at press time.
 package paste
 
+/*
+#cgo CFLAGS: -x objective-c -fobjc-arc
+#cgo LDFLAGS: -framework AppKit -framework ApplicationServices
+#include <stdlib.h>
+#include "target_darwin.h"
+*/
+import "C"
+
 import (
-	"sync"
+	"errors"
+	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
-
-	"github.com/ebitengine/purego"
-	"github.com/egoist/mygo"
+	"unsafe"
 )
 
-const (
-	keyV         = 9
-	keyBackspace = 51
-	flagCommand  = 0x100000
-)
+var ErrFocus = errors.New("вставка отменена: проверьте фокус окна")
 
-// Событие клавиатуры несёт ограниченное число символов UTF-16.
-const maxUnits = 20
-
-var (
-	setString func(event uintptr, length int, units *uint16)
-	createKey func(source uintptr, code uint16, down bool) uintptr
-	setFlags  func(event uintptr, flags uint64)
-	post      func(tap uint32, event uintptr)
-	release   func(ref uintptr)
-	loadOnce  sync.Once
-	loadErr   error
-)
-
-func load() {
-	cg, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL)
-	if err != nil {
-		loadErr = err
-		return
-	}
-	cf, err := purego.Dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", purego.RTLD_GLOBAL)
-	if err != nil {
-		loadErr = err
-		return
-	}
-	purego.RegisterLibFunc(&createKey, cg, "CGEventCreateKeyboardEvent")
-	purego.RegisterLibFunc(&setString, cg, "CGEventKeyboardSetUnicodeString")
-	purego.RegisterLibFunc(&setFlags, cg, "CGEventSetFlags")
-	purego.RegisterLibFunc(&post, cg, "CGEventPost")
-	purego.RegisterLibFunc(&release, cf, "CFRelease")
+type Target struct {
+	ref       *C.Destination
+	unchanged func() bool
 }
 
-// Type печатает text в активное поле, не трогая буфер обмена.
-func Type(text string) error {
-	loadOnce.Do(load)
-	if loadErr != nil {
-		return loadErr
+func Capture(unchanged func() bool) *Target {
+	return &Target{C.captureDestination(), unchanged}
+}
+
+func (t *Target) Close() {
+	C.freeDestination(t.ref)
+	t.ref = nil
+}
+
+func singleLine(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, text)
+}
+
+func (t *Target) send(key int, units []uint16, saved *C.SavedBoard) error {
+	var p *C.uint16_t
+	if len(units) > 0 {
+		p = (*C.uint16_t)(&units[0])
 	}
-	units := utf16.Encode([]rune(text))
+	if t.ref == nil || !t.unchanged() || C.sendToDestination(t.ref, C.int(key), p, C.int(len(units)), saved) == 0 {
+		return ErrFocus
+	}
+	return nil
+}
+
+func (t *Target) Type(text string) error {
+	units := utf16.Encode([]rune(singleLine(text)))
 	for len(units) > 0 {
-		n := min(len(units), maxUnits)
-		// Не разрываем суррогатную пару.
+		n := min(20, len(units))
 		if n < len(units) && utf16.IsSurrogate(rune(units[n-1])) && units[n-1] < 0xDC00 {
 			n--
 		}
-		for _, down := range []bool{true, false} {
-			ev := createKey(0, 0, down)
-			// Без модификаторов: клавиша записи в этот момент зажата.
-			setFlags(ev, 0)
-			setString(ev, n, &units[0])
-			post(0, ev)
-			release(ev)
+		if err := t.send(0, units[:n], nil); err != nil {
+			return err
 		}
 		units = units[n:]
 		time.Sleep(3 * time.Millisecond)
@@ -74,44 +70,36 @@ func Type(text string) error {
 	return nil
 }
 
-// Erase стирает n символов перед курсором.
-func Erase(n int) error {
-	loadOnce.Do(load)
-	if loadErr != nil {
-		return loadErr
-	}
+func (t *Target) Erase(n int) error {
 	for range n {
-		for _, down := range []bool{true, false} {
-			ev := createKey(0, keyBackspace, down)
-			// Без модификаторов: с зажатым ⌘ стёрлась бы вся строка.
-			setFlags(ev, 0)
-			post(0, ev)
-			release(ev)
+		if err := t.send(51, nil, nil); err != nil {
+			return err
 		}
 		time.Sleep(time.Millisecond)
 	}
 	return nil
 }
 
-// Text вставляет text и восстанавливает прежний текст буфера.
-// Нетекстовое содержимое буфера (картинки, файлы) не восстанавливается.
-func Text(text string) error {
-	loadOnce.Do(load)
-	if loadErr != nil {
-		return loadErr
+func (t *Target) Text(text string) error {
+	text = strings.TrimSpace(singleLine(text))
+	if text == "" {
+		return nil
 	}
-	old := mygo.Clipboard.ReadText()
-	mygo.Clipboard.WriteText(text)
-	for _, down := range []bool{true, false} {
-		ev := createKey(0, keyV, down)
-		setFlags(ev, flagCommand)
-		post(0, ev)
-		release(ev)
+	if t.ref == nil || !t.unchanged() {
+		return ErrFocus
 	}
-	if old != "" {
-		// Даём приложению прочитать буфер до восстановления.
+	s := C.CString(text)
+	defer C.free(unsafe.Pointer(s))
+	saved := C.stageText(s)
+	if saved == nil {
+		return errors.New("буфер обмена недоступен, вставка отменена")
+	}
+	err := t.send(9, nil, saved) // Command-V, never Return
+	if err == nil {
 		time.Sleep(500 * time.Millisecond)
-		mygo.Clipboard.WriteText(old)
 	}
-	return nil
+	if C.restoreBoard(saved) == 0 {
+		return errors.New("не удалось восстановить буфер обмена")
+	}
+	return err
 }
